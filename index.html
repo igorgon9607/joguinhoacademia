@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gym Clicker - Império dos Influencers</title>
+    <style>
+        body {
+            background-color: #0a0a0a;
+            color: #ffffff;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Estrutura */
+        .side-panel {
+            width: 22%;
+            background: #141414;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border-right: 2px solid #222;
+            overflow-y: auto;
+        }
+
+        .main-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, #1a1a1a 0%, #000 100%);
+            position: relative;
+        }
+
+        .achievements-panel {
+            width: 25%;
+            background: #111;
+            border-left: 2px solid #222;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* Popup Xbox */
+        #achievement-popup {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1e1e;
+            border: 2px solid #107c10;
+            border-radius: 50px;
+            padding: 10px 30px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 999;
+        }
+
+        .stats {
+            position: absolute;
+            top: 20px;
+            text-align: center;
+            background: rgba(0,0,0,0.6);
+            padding: 10px 30px;
+            border-radius: 50px;
+            border: 1px solid #333;
+        }
+        .stats h1 { font-size: 2.8rem; margin: 0; color: #00ff41; }
+
+        #halter {
+            font-size: 130px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.05s;
+            user-select: none;
+            margin-bottom: 20px;
+        }
+        #halter:active { transform: scale(0.85); }
+
+        /* Estilo Lojas */
+        h2 { font-size: 1rem; text-transform: uppercase; text-align: center; margin: 5px 0; }
+        .item { background: #1e1e1e; padding: 8px; border-radius: 10px; border: 1px solid #333; }
+        .item button { width: 100%; padding: 8px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.85rem; }
+        
+        .shop-basic h2 { color: #4CAF50; }
+        .shop-basic button { background: #2e7d32; color: white; }
+        
+        .shop-hardcore h2 { color: #ff0040; margin-bottom: 10px; }
+        .shop-hardcore button { background: #800000; color: white; }
+        
+        .item button:disabled { background: #222 !important; color: #555 !important; }
+        .item p { margin: 4px 0 0; font-size: 0.7rem; color: #aaa; text-align: center; }
+
+        .hardcore-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 95%;
+        }
+
+        /* Cards Marombas */
+        .achiev-card {
+            background: #222;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            opacity: 0.15;
+            transition: 0.5s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .achiev-card.unlocked { opacity: 1; border-left: 5px solid #107c10; background: #222; }
+    </style>
+</head>
+<body>
+
+    <div id="achievement-popup">
+        <div style="font-size: 25px; background: #107c10; border-radius: 50%; padding: 5px;">🏆</div>
+        <div>
+            <b style="color: #107c10; font-size: 0.7rem; display: block;">CONQUISTA DESBLOQUEADA</b>
+            <span id="popup-name" style="font-weight: bold;">Nome</span>
+        </div>
+    </div>
+
+    <div class="side-panel shop-basic">
+        <h2>💊 Suplementação</h2>
+        <div id="basic-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+    </div>
+
+    <div class="main-area">
+        <div class="stats">
+            <h1 id="txt-dinheiro">R$ 0</h1>
+            <p>Gains: R$ <span id="txt-gps">0</span>/s</p>
+        </div>
+        
+        <button id="halter">🏋️</button>
+        
+        <div class="shop-hardcore" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+            <h2>💉 Ciclo Hardcore</h2>
+            <div id="hardcore-list" class="hardcore-grid"></div>
+        </div>
+    </div>
+
+    <div class="achievements-panel">
+        <h2 style="color: #107c10;">🏆 Hall da Fama</h2>
+        <div id="achievements-list"></div>
+    </div>
+
+    <script>
+        let dinheiro = 0;
+        let gps = 0;
+
+        const upgrades = {
+            // Básicos (Adicionado Glutamina, Maltodextrina e Multivitamínico)
+            creatina: { custo: 20, ganho: 1, nome: "Creatina", tipo: 'basic' },
+            malto: { custo: 100, ganho: 4, nome: "Maltodextrina", tipo: 'basic' },
+            bcaa: { custo: 400, ganho: 12, nome: "BCAA", tipo: 'basic' },
+            gluta: { custo: 1200, ganho: 35, nome: "Glutamina", tipo: 'basic' },
+            hiper: { custo: 4000, ganho: 110, nome: "Hipercalórico", tipo: 'basic' },
+            multi: { custo: 10000, ganho: 280, nome: "Multivitamínico", tipo: 'basic' },
+            whey: { custo: 30000, ganho: 800, nome: "Whey Protein", tipo: 'basic' },
+            pretreino: { custo: 85000, ganho: 2200, nome: "Pré-Treino", tipo: 'basic' },
+            
+            // Hardcore (Adicionado Deca, Insulina e Synthol)
+            testo: { custo: 200000, ganho: 6000, nome: "Durateston", tipo: 'hardcore' },
+            deca: { custo: 750000, ganho: 20000, nome: "Deca Durabolin", tipo: 'hardcore' },
+            trembo: { custo: 2500000, ganho: 75000, nome: "Trembolona", tipo: 'hardcore' },
+            gh: { custo: 15000000, ganho: 400000, nome: "Hormônio GH", tipo: 'hardcore' },
+            insulina: { custo: 80000000, ganho: 2000000, nome: "Insulina", tipo: 'hardcore' },
+            synthol: { custo: 500000000, ganho: 15000000, nome: "Synthol", tipo: 'hardcore' }
+        };
+
+        const marombas = [
+            { id: 1, nome: "Renato Cariani", r: 100, frase: "Você quer ser um campeão?", img: "🧪" },
+            { id: 2, nome: "Bambam", r: 5000, frase: "BIRRRRRL!", img: "👹" },
+            { id: 3, nome: "Julio Balestrin", r: 50000, frase: "Engole o choro e treina!", img: "💀" },
+            { id: 4, nome: "Bitelo", r: 300000, frase: "Vem pro pai!", img: "🦍" },
+            { id: 5, nome: "Everson Zoio", r: 2000000, frase: "Marreta o shape!", img: "🔨" },
+            { id: 6, nome: "The Rock", r: 25000000, frase: "Focus!", img: "🪨" },
+            { id: 7, nome: "Ramon Dino", r: 150000000, frase: "Acre no topo!", img: "🦖" },
+            { id: 8, nome: "Ronnie Coleman", r: 1000000000, frase: "YEAH BUDDY!", img: "👑" }
+        ];
+
+        function renderShop() {
+            const basic = document.getElementById('basic-list');
+            const hard = document.getElementById('hardcore-list');
+            Object.keys(upgrades).forEach(id => {
+                const item = upgrades[id];
+                const html = `
+                    <div class="item">
+                        <button id="btn-${id}" onclick="comprar('${id}')">${item.nome}<br>R$ ${formatar(item.custo)}</button>
+                        <p>+${formatar(item.ganho)}/s</p>
+                    </div>
+                `;
+                if(item.tipo === 'basic') basic.innerHTML += html;
+                else hard.innerHTML += html;
+            });
+        }
+
+        function formatar(n) {
+            if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
+            if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+            if (n >= 1e3) return (n/1e3).toFixed(1) + 'k';
+            return n;
+        }
+
+        function renderAchievements() {
+            const list = document.getElementById('achievements-list');
+            marombas.forEach(m => {
+                list.innerHTML += `
+                    <div id="achiev-${m.id}" class="achiev-card">
+                        <div style="font-size: 35px">${m.img}</div>
+                        <div class="achiev-info">
+                            <h4 style="margin:0; font-size:0.9rem;">${m.nome}</h4>
+                            <i id="frase-${m.id}" style="font-size:0.75rem; color:#aaa; display:block;">Bloqueado</i>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function comprar(id) {
+            const item = upgrades[id];
+            if (dinheiro >= item.custo) {
+                dinheiro -= item.custo;
+                gps += item.ganho;
+                item.custo = Math.floor(item.custo * 1.35);
+                document.getElementById(`btn-${id}`).innerHTML = `${item.nome}<br>R$ ${formatar(item.custo)}`;
+                updateDisplay();
+            }
+        }
+
+        function updateDisplay() {
+            document.getElementById('txt-dinheiro').innerText = "R$ " + Math.floor(dinheiro).toLocaleString('pt-BR');
+            document.getElementById('txt-gps').innerText = gps.toLocaleString('pt-BR');
+            
+            marombas.forEach(m => {
+                if (dinheiro >= m.r) {
+                    const el = document.getElementById(`achiev-${m.id}`);
+                    if (!el.classList.contains('unlocked')) {
+                        el.classList.add('unlocked');
+                        document.getElementById(`frase-${m.id}`).innerText = `"${m.frase}"`;
+                        showPopup(m.nome);
+                    }
+                }
+            });
+
+            Object.keys(upgrades).forEach(id => {
+                document.getElementById(`btn-${id}`).disabled = dinheiro < upgrades[id].custo;
+            });
+        }
+
+        function showPopup(name) {
+            const popup = document.getElementById('achievement-popup');
+            document.getElementById('popup-name').innerText = name;
+            popup.style.bottom = "30px";
+            setTimeout(() => { popup.style.bottom = "-100px"; }, 4000);
+        }
+
+        document.getElementById('halter').onclick = () => {
+            dinheiro += 1 + (gps * 0.15);
+            updateDisplay();
+        };
+
+        setInterval(() => {
+            dinheiro += gps;
+            updateDisplay();
+        }, 1000);
+
+        renderShop();
+        renderAchievements();
+    </script>
+</body>
+</html>
